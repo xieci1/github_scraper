@@ -55,3 +55,5 @@ GITHUB_TOKEN=
 ```
 
 更多命令见 `commands.md`。
+
+代码同步流程见 `sync.md`。
