@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>GitHub 仓库爬取工具</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f5f7fb;
+        --panel: #ffffff;
+        --text: #1f2937;
+        --muted: #64748b;
+        --line: #d8dee9;
+        --accent: #1769aa;
+        --accent-strong: #0f4c81;
+        --danger-bg: #fff1f2;
+        --danger: #be123c;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+      }
+
+      main {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 48px 20px;
+      }
+
+      h1 {
+        margin: 0 0 10px;
+        font-size: 30px;
+        letter-spacing: 0;
+      }
+
+      .lead {
+        margin: 0 0 28px;
+        color: var(--muted);
+        line-height: 1.7;
+      }
+
+      form {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 24px;
+        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+      }
+
+      .results {
+        margin-top: 24px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        overflow: hidden;
+        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+      }
+
+      .results-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 18px 20px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .results-head h2 {
+        margin: 0;
+        font-size: 18px;
+        letter-spacing: 0;
+      }
+
+      .download {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 120px;
+        height: 38px;
+        border-radius: 6px;
+        background: var(--accent);
+        color: #ffffff;
+        font-weight: 700;
+        text-decoration: none;
+      }
+
+      .table-wrap {
+        overflow-x: auto;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        min-width: 980px;
+      }
+
+      th,
+      td {
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--line);
+        text-align: left;
+        vertical-align: top;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+
+      th {
+        background: #eef3f8;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+
+      td a {
+        color: var(--accent);
+        font-weight: 600;
+      }
+
+      .repo-name {
+        min-width: 180px;
+        font-weight: 700;
+      }
+
+      .summary-cell,
+      .desc-cell {
+        min-width: 260px;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+      }
+
+      label {
+        display: block;
+        margin-bottom: 8px;
+        font-weight: 600;
+      }
+
+      input,
+      select {
+        width: 100%;
+        height: 42px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 0 12px;
+        font: inherit;
+        color: var(--text);
+        background: #ffffff;
+      }
+
+      .full {
+        grid-column: 1 / -1;
+      }
+
+      .hint {
+        margin-top: 8px;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.5;
+      }
+
+      .error {
+        margin-bottom: 18px;
+        padding: 12px 14px;
+        border: 1px solid #fecdd3;
+        border-radius: 6px;
+        background: var(--danger-bg);
+        color: var(--danger);
+      }
+
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 140px;
+        height: 42px;
+        border: 0;
+        border-radius: 6px;
+        background: var(--accent);
+        color: #ffffff;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      button:hover {
+        background: var(--accent-strong);
+      }
+
+      .actions {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: 22px;
+      }
+
+      @media (max-width: 680px) {
+        main {
+          padding: 28px 14px;
+        }
+
+        h1 {
+          font-size: 24px;
+        }
+
+        form {
+          padding: 18px;
+        }
+
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>GitHub 仓库爬取工具</h1>
+      <p class="lead">选择抓取模式后先展示结果，也可以下载 Excel。系统会尝试读取 README，并为每个仓库生成一句中文简介。</p>
+
+      {% if error %}
+      <div class="error">{{ error }}</div>
+      {% endif %}
+
+      <form method="post" action="/scrape">
+        <div class="grid">
+          <div>
+            <label for="mode">抓取模式</label>
+            <select id="mode" name="mode">
+              <option value="trending" {% if values.mode == 'trending' %}selected{% endif %}>Trending 近期热门</option>
+              <option value="popular" {% if values.mode == 'popular' %}selected{% endif %}>最热门仓库</option>
+              <option value="user" {% if values.mode == 'user' %}selected{% endif %}>用户仓库</option>
+              <option value="ai_search" {% if values.mode == 'ai_search' %}selected{% endif %}>AI 搜索</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="since">Trending 周期</label>
+            <select id="since" name="since">
+              <option value="daily" {% if values.since == 'daily' %}selected{% endif %}>daily</option>
+              <option value="weekly" {% if values.since == 'weekly' %}selected{% endif %}>weekly</option>
+              <option value="monthly" {% if values.since == 'monthly' %}selected{% endif %}>monthly</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="language">语言筛选</label>
+            <input id="language" name="language" value="{{ values.language }}" placeholder="例如 Python，可留空">
+            <div class="hint">适用于 Trending 和最热门仓库。</div>
+          </div>
+
+          <div>
+            <label for="username">GitHub 用户名</label>
+            <input id="username" name="username" value="{{ values.username }}" placeholder="例如 torvalds">
+            <div class="hint">仅用户仓库模式需要填写。</div>
+          </div>
+
+          <div class="full">
+            <label for="query">AI 搜索需求</label>
+            <input id="query" name="query" value="{{ values.query }}" placeholder="例如：找一个用 Python 写的 GitHub Actions 自动化项目">
+            <div class="hint">选择“AI 搜索”模式时使用。会先尝试把自然语言转成 GitHub 搜索语句。</div>
+          </div>
+
+          <div class="full hint">
+            配置 OPENAI_API_KEY 时会优先生成 AI 简介；使用中转可配置 OPENAI_BASE_URL。
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="submit">开始爬取</button>
+        </div>
+      </form>
+
+      {% if rows %}
+      <section class="results">
+        <div class="results-head">
+          <h2>{{ title }}，共 {{ rows|length }} 个仓库</h2>
+          <a class="download" href="/download">下载 Excel</a>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>仓库</th>
+                <th>简要简介</th>
+                <th>描述</th>
+                <th>语言</th>
+                <th>Star</th>
+                <th>Fork</th>
+                <th>更新/新增</th>
+                <th>链接</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in rows %}
+              <tr>
+                <td class="repo-name">{{ row["仓库"] }}</td>
+                <td class="summary-cell">{{ row["简要简介"] }}</td>
+                <td class="desc-cell">{{ row["描述"] }}</td>
+                <td>{{ row["语言"] }}</td>
+                <td>{{ row["Star 总数"] }}</td>
+                <td>{{ row["Fork 数"] }}</td>
+                <td>{{ row.get("今日新增 Star", row.get("最近更新", "")) }}</td>
+                <td><a href="{{ row["链接"] }}" target="_blank" rel="noreferrer">打开</a></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      {% endif %}
+    </main>
+  </body>
+</html>

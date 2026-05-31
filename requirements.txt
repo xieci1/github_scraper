@@ -1,0 +1,13 @@
+-e .
+fastapi
+uvicorn
+jinja2
+python-multipart
+scrapling
+curl_cffi
+browserforge
+playwright
+openpyxl
+openai
+python-dotenv
+pytest

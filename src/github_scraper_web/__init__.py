@@ -1,0 +1,2 @@
+"""GitHub scraper web application."""
+
